@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="apple-mobile-web-app-title" content="DocVault"/>
+<meta name="theme-color" content="#e8630a"/>
+<title>Papa's Doc Vault</title>
+<link rel="manifest" href="manifest.json"/>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root {
+    --orange:#e8630a; --orange-light:#ff8534; --orange-pale:#fff3ea;
+    --green-wa:#25D366; --red:#e03131; --gray:#6b7280;
+    --gray-light:#f3f4f6; --text:#1a1a1a; --shadow:0 4px 20px rgba(232,99,10,0.12);
+    --radius:20px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{font-family:'Nunito',sans-serif;background:#fff8f2;color:var(--text);min-height:100vh;max-width:480px;margin:0 auto}
+
+  /* HEADER */
+  .header{background:linear-gradient(135deg,#e8630a 0%,#ff9a3c 100%);padding:20px 20px 28px;position:sticky;top:0;z-index:100;box-shadow:0 4px 20px rgba(232,99,10,.3)}
+  .header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .header-logo{display:flex;align-items:center;gap:10px}
+  .header-logo .icon{font-size:32px}
+  .header-title{color:#fff}
+  .header-title h1{font-size:22px;font-weight:900;line-height:1}
+  .header-title p{font-size:12px;opacity:.85;font-weight:600;margin-top:2px}
+  .doc-count-badge{background:rgba(255,255,255,.25);color:#fff;border-radius:20px;padding:6px 14px;font-size:13px;font-weight:800}
+  .search-bar{display:flex;align-items:center;background:#fff;border-radius:14px;padding:0 16px;gap:10px;box-shadow:0 2px 10px rgba(0,0,0,.1)}
+  .search-bar i{color:var(--orange);font-size:16px}
+  .search-bar input{border:none;outline:none;font-family:'Nunito',sans-serif;font-size:16px;font-weight:600;color:var(--text);width:100%;padding:13px 0;background:transparent}
+  .search-bar input::placeholder{color:#bbb;font-weight:600}
+
+  /* CATEGORIES */
+  .categories{padding:16px 20px 8px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+  .categories::-webkit-scrollbar{display:none}
+  .cat-btn{border:2.5px solid #e5e7eb;border-radius:30px;padding:8px 18px;font-family:'Nunito',sans-serif;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;transition:all .2s;background:#fff;color:var(--gray)}
+  .cat-btn.active{background:var(--orange);color:#fff;border-color:var(--orange);box-shadow:0 4px 12px rgba(232,99,10,.3)}
+
+  /* CONTENT */
+  .content{padding:12px 20px 120px}
+  .section-title{font-size:13px;font-weight:800;color:var(--gray);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;margin-top:8px}
+
+  /* EMPTY STATE */
+  .empty-state{text-align:center;padding:60px 20px;display:none}
+  .empty-state.visible{display:block}
+  .empty-state .big-icon{font-size:72px;margin-bottom:16px}
+  .empty-state h2{font-size:22px;font-weight:800;margin-bottom:8px}
+  .empty-state p{font-size:16px;color:var(--gray);line-height:1.5}
+
+  /* DOCUMENT CARD */
+  .doc-card{background:#fff;border-radius:var(--radius);padding:16px;margin-bottom:16px;box-shadow:var(--shadow);border:2px solid #f5f5f5;transition:all .2s;animation:slideIn .3s ease}
+  @keyframes slideIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+  .doc-card:active{transform:scale(.985)}
+
+  /* BIG PREVIEW */
+  .preview-wrap{width:100%;height:200px;border-radius:14px;margin-bottom:14px;overflow:hidden;position:relative;cursor:zoom-in;background:var(--gray-light);display:flex;align-items:center;justify-content:center}
+  .preview-wrap img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s}
+  .preview-wrap:active img{transform:scale(1.02)}
+  .preview-wrap canvas{max-width:100%;max-height:200px;display:block}
+  .pdf-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:20px;background:linear-gradient(135deg,#fff5f0,#ffe8d6);width:100%;height:100%}
+  .pdf-placeholder .pdf-big-icon{font-size:60px}
+  .pdf-placeholder p{font-size:15px;font-weight:800;color:var(--orange)}
+  .pdf-placeholder span{font-size:12px;color:var(--gray);font-weight:600;text-align:center}
+  .tap-badge{position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,.5);color:#fff;font-size:11px;font-weight:700;padding:4px 10px;border-radius:20px;pointer-events:none;display:flex;align-items:center;gap:4px}
+
+  /* DOC INFO ROW */
+  .doc-info-row{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .doc-emoji-badge{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0}
+  .doc-text{flex:1;min-width:0}
+  .doc-name{font-size:17px;font-weight:900;color:var(--text);word-break:break-word;margin-bottom:4px}
+  .doc-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .doc-category{font-size:11px;font-weight:800;padding:3px 10px;border-radius:20px;text-transform:uppercase;letter-spacing:.5px}
+  .doc-date{font-size:12px;color:var(--gray);font-weight:600}
+  .doc-size{font-size:12px;color:var(--gray);font-weight:600}
+
+  /* ACTIONS */
+  .doc-actions{display:flex;gap:10px}
+  .btn{flex:1;border:none;border-radius:12px;padding:13px 8px;font-family:'Nunito',sans-serif;font-size:14px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .2s}
+  .btn:active{transform:scale(.95)}
+  .btn-whatsapp{background:var(--green-wa);color:#fff}
+  .btn-download{background:var(--orange-pale);color:var(--orange)}
+  .btn-delete{background:#fff0f0;color:var(--red);flex:0 0 48px;padding:13px}
+
+  /* CATEGORY COLORS */
+  .cat-aadhaar{background:#fff0f5;color:#e0477a}
+  .cat-pan{background:#f0f5ff;color:#3b6feb}
+  .cat-medical{background:#f0fff5;color:#2e9e5b}
+  .cat-insurance{background:#fffbf0;color:#c97b10}
+  .cat-bank{background:#f5f0ff;color:#7c5cbf}
+  .cat-other{background:#f5f5f5;color:#555}
+  .bg-aadhaar{background:#fff0f5}
+  .bg-pan{background:#f0f5ff}
+  .bg-medical{background:#f0fff5}
+  .bg-insurance{background:#fffbf0}
+  .bg-bank{background:#f5f0ff}
+  .bg-other{background:#f5f5f5}
+
+  /* FAB */
+  .fab{position:fixed;bottom:28px;right:20px;left:20px;max-width:440px;margin:0 auto;background:linear-gradient(135deg,#e8630a,#ff8534);color:#fff;border:none;border-radius:18px;padding:18px;font-family:'Nunito',sans-serif;font-size:18px;font-weight:900;cursor:pointer;box-shadow:0 8px 30px rgba(232,99,10,.45);display:flex;align-items:center;justify-content:center;gap:12px;transition:all .2s;z-index:50}
+  .fab:active{transform:scale(.97)}
+
+  /* MODAL */
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:200;display:none;align-items:flex-end;justify-content:center}
+  .modal-overlay.open{display:flex}
+  .modal{background:#fff;border-radius:28px 28px 0 0;padding:28px 24px 40px;width:100%;max-width:480px;animation:slideUp .3s ease;max-height:92vh;overflow-y:auto}
+  @keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+  .modal-handle{width:40px;height:5px;background:#e5e7eb;border-radius:3px;margin:0 auto 20px}
+  .modal h2{font-size:22px;font-weight:900;margin-bottom:20px}
+  .form-group{margin-bottom:18px}
+  .form-group label{display:block;font-size:14px;font-weight:800;color:var(--gray);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px}
+  .form-group input,.form-group select{width:100%;border:2.5px solid #e5e7eb;border-radius:14px;padding:14px 16px;font-family:'Nunito',sans-serif;font-size:16px;font-weight:600;color:var(--text);outline:none;transition:border-color .2s;background:#fff}
+  .form-group input:focus,.form-group select:focus{border-color:var(--orange)}
+  .upload-area{border:3px dashed #e5e7eb;border-radius:16px;padding:28px;text-align:center;cursor:pointer;transition:all .2s;background:var(--gray-light)}
+  .upload-area:hover,.upload-area.drag{border-color:var(--orange);background:var(--orange-pale)}
+  .upload-area .upload-icon{font-size:40px;margin-bottom:10px}
+  .upload-area p{font-size:15px;font-weight:700;color:var(--gray)}
+  .upload-area span{font-size:13px;color:#bbb;font-weight:600}
+  .upload-area.has-file{border-color:var(--green-wa);background:#f0fff5}
+  .upload-area.has-file p{color:var(--green-wa)}
+  #fileInput{display:none}
+  .modal-img-preview{width:100%;max-height:180px;object-fit:contain;border-radius:12px;margin-bottom:16px;display:none;border:2px solid #f0f0f0;background:#fafafa}
+  .modal-img-preview.visible{display:block}
+  .btn-submit{width:100%;background:linear-gradient(135deg,#e8630a,#ff8534);color:#fff;border:none;border-radius:16px;padding:16px;font-family:'Nunito',sans-serif;font-size:18px;font-weight:900;cursor:pointer;transition:all .2s;margin-top:6px}
+  .btn-submit:active{transform:scale(.98)}
+  .btn-submit:disabled{opacity:.5;cursor:not-allowed}
+  .btn-cancel{width:100%;background:var(--gray-light);color:var(--gray);border:none;border-radius:16px;padding:14px;font-family:'Nunito',sans-serif;font-size:16px;font-weight:800;cursor:pointer;margin-top:10px}
+
+  /* LIGHTBOX */
+  .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:600;display:none;align-items:center;justify-content:center;flex-direction:column;padding:20px}
+  .lightbox.open{display:flex}
+  .lightbox-img{max-width:100%;max-height:78vh;border-radius:14px;object-fit:contain;box-shadow:0 8px 40px rgba(0,0,0,.5)}
+  #lightboxCanvas{max-width:100%;max-height:78vh;border-radius:14px}
+  .lightbox-name{color:#fff;font-size:16px;font-weight:800;margin-top:16px;text-align:center}
+  .lightbox-hint{color:rgba(255,255,255,.45);font-size:13px;margin-top:6px}
+  .lightbox-close{position:absolute;top:16px;right:16px;background:rgba(255,255,255,.15);border:none;color:#fff;width:46px;height:46px;border-radius:50%;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+
+  /* INSTALL BANNER */
+  .install-banner{background:linear-gradient(135deg,#1a1a2e,#16213e);color:#fff;padding:14px 20px;display:none;align-items:center;gap:12px}
+  .install-banner.visible{display:flex}
+  .install-banner-text{flex:1}
+  .install-banner-text p{font-size:14px;font-weight:700}
+  .install-banner-text span{font-size:12px;opacity:.7}
+  .btn-install{background:var(--orange);color:#fff;border:none;border-radius:10px;padding:10px 16px;font-family:'Nunito',sans-serif;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap}
+  .btn-dismiss{background:none;border:none;color:#fff;opacity:.6;font-size:20px;cursor:pointer;padding:4px}
+
+  /* TOAST */
+  .toast{position:fixed;bottom:110px;left:50%;transform:translateX(-50%) translateY(20px);background:#1a1a1a;color:#fff;padding:12px 24px;border-radius:30px;font-size:14px;font-weight:700;opacity:0;transition:all .3s;z-index:700;white-space:nowrap;pointer-events:none}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<div class="install-banner" id="installBanner">
+  <div>📲</div>
+  <div class="install-banner-text">
+    <p>Install on your phone!</p>
+    <span>Works offline, opens like an app</span>
+  </div>
+  <button class="btn-install" id="installBtn">Install</button>
+  <button class="btn-dismiss" id="dismissInstall">✕</button>
+</div>
+
+<div class="header">
+  <div class="header-top">
+    <div class="header-logo">
+      <span class="icon">📁</span>
+      <div class="header-title">
+        <h1>Doc Vault</h1>
+        <p>Your safe document locker</p>
+      </div>
+    </div>
+    <div class="doc-count-badge" id="docCount">0 docs</div>
+  </div>
+  <div class="search-bar">
+    <i class="fas fa-search"></i>
+    <input type="text" id="searchInput" placeholder="Search documents..." autocomplete="off"/>
+  </div>
+</div>
+
+<div class="categories">
+  <button class="cat-btn active" data-cat="all">🗂️ All</button>
+  <button class="cat-btn" data-cat="aadhaar">🪪 Aadhaar</button>
+  <button class="cat-btn" data-cat="pan">💳 PAN Card</button>
+  <button class="cat-btn" data-cat="medical">🏥 Medical</button>
+  <button class="cat-btn" data-cat="insurance">🛡️ Insurance</button>
+  <button class="cat-btn" data-cat="bank">🏦 Bank</button>
+  <button class="cat-btn" data-cat="other">📎 Other</button>
+</div>
+
+<div class="content">
+  <div class="section-title" id="sectionTitle">All Documents</div>
+  <div id="docList"></div>
+  <div class="empty-state" id="emptyState">
+    <div class="big-icon">📂</div>
+    <h2>No Documents Yet</h2>
+    <p>Tap the orange button below<br/>to upload your first document</p>
+  </div>
+</div>
+
+<button class="fab" id="openModal">
+  <i class="fas fa-plus" style="font-size:20px"></i>
+  Upload New Document
+</button>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h2>📤 Upload Document</h2>
+    <img id="modalImgPreview" class="modal-img-preview" alt="Preview"/>
+    <div class="form-group">
+      <label>Document Name</label>
+      <input type="text" id="docName" placeholder="e.g. Papa's Aadhaar Card" maxlength="60"/>
+    </div>
+    <div class="form-group">
+      <label>Category</label>
+      <select id="docCategory">
+        <option value="aadhaar">🪪 Aadhaar Card</option>
+        <option value="pan">💳 PAN Card</option>
+        <option value="medical">🏥 Medical</option>
+        <option value="insurance">🛡️ Insurance</option>
+        <option value="bank">🏦 Bank</option>
+        <option value="other">📎 Other</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Select File</label>
+      <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+        <div class="upload-icon">📎</div>
+        <p id="uploadAreaText">Tap to choose photo or PDF</p>
+        <span>JPG, PNG, PDF supported</span>
+      </div>
+      <input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png,.webp"/>
+    </div>
+    <button class="btn-submit" id="submitBtn" onclick="saveDocument()">
+      <i class="fas fa-save"></i> Save Document
+    </button>
+    <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox" onclick="closeLightbox()">
+  <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+  <img class="lightbox-img" id="lightboxImg" src="" alt="" style="display:none"/>
+  <canvas id="lightboxCanvas" style="display:none"></canvas>
+  <div class="lightbox-name" id="lightboxName"></div>
+  <div class="lightbox-hint">Tap anywhere to close</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+if(window.pdfjsLib){
+  pdfjsLib.GlobalWorkerOptions.workerSrc=
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+const DB_KEY='docvault_v3';
+let docs=[],currentFilter='all',currentSearch='',selectedFile=null,deferredInstallPrompt=null;
+
+const META={
+  aadhaar:  {emoji:'🪪',label:'Aadhaar',   cc:'cat-aadhaar',  bg:'bg-aadhaar'  },
+  pan:      {emoji:'💳',label:'PAN Card',  cc:'cat-pan',      bg:'bg-pan'      },
+  medical:  {emoji:'🏥',label:'Medical',   cc:'cat-medical',  bg:'bg-medical'  },
+  insurance:{emoji:'🛡️',label:'Insurance', cc:'cat-insurance',bg:'bg-insurance'},
+  bank:     {emoji:'🏦',label:'Bank',      cc:'cat-bank',     bg:'bg-bank'     },
+  other:    {emoji:'📎',label:'Other',     cc:'cat-other',    bg:'bg-other'    },
+};
+
+function saveDocs(){try{localStorage.setItem(DB_KEY,JSON.stringify(docs))}catch(e){showToast('⚠️ Storage full!')}}
+function loadDocs(){try{docs=JSON.parse(localStorage.getItem(DB_KEY)||'[]')}catch(e){docs=[]}}
+
+async function renderPdfThumb(dataUrl,canvas,scale){
+  try{
+    const arr=Uint8Array.from(atob(dataUrl.split(',')[1]),c=>c.charCodeAt(0));
+    const pdf=await pdfjsLib.getDocument({data:arr}).promise;
+    const page=await pdf.getPage(1);
+    const vp=page.getViewport({scale:scale||0.55});
+    canvas.width=vp.width;canvas.height=vp.height;
+    await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+  }catch(e){console.warn('pdf render',e)}
+}
+
+function render(){
+  const list=document.getElementById('docList');
+  const empty=document.getElementById('emptyState');
+  const badge=document.getElementById('docCount');
+  const filtered=docs.filter(d=>{
+    const mc=currentFilter==='all'||d.category===currentFilter;
+    const ms=!currentSearch||d.name.toLowerCase().includes(currentSearch.toLowerCase());
+    return mc&&ms;
+  });
+  badge.textContent=`${docs.length} doc${docs.length!==1?'s':''}`;
+  const catLabel=META[currentFilter]?.label;
+  document.getElementById('sectionTitle').textContent=
+    currentSearch?`Results for "${currentSearch}"`:
+    currentFilter==='all'?'All Documents':catLabel+' Documents';
+
+  if(filtered.length===0){list.innerHTML='';empty.classList.add('visible');return}
+  empty.classList.remove('visible');
+
+  list.innerHTML=filtered.map(doc=>{
+    const m=META[doc.category]||META.other;
+    const isImg=doc.fileType&&doc.fileType.startsWith('image/');
+    const isPdf=doc.fileType==='application/pdf';
+
+    let prev='';
+    if(isImg&&doc.dataUrl){
+      prev=`<div class="preview-wrap" onclick="openLightbox('${doc.id}')">
+        <img src="${doc.dataUrl}" alt="${esc(doc.name)}" loading="lazy"/>
+        <div class="tap-badge"><i class="fas fa-expand-alt" style="font-size:10px"></i> Tap to view full</div>
+      </div>`;
+    } else if(isPdf&&doc.dataUrl){
+      prev=`<div class="preview-wrap" onclick="openLightbox('${doc.id}')">
+        <div class="pdf-placeholder" id="pdfbox-${doc.id}">
+          <div class="pdf-big-icon">📄</div>
+          <p>PDF — Loading preview…</p>
+          <span>${esc(doc.name)}</span>
+        </div>
+        <div class="tap-badge"><i class="fas fa-eye" style="font-size:10px"></i> Tap to view</div>
+      </div>`;
+    } else {
+      prev=`<div class="preview-wrap" style="cursor:default">
+        <div class="pdf-placeholder">
+          <div class="pdf-big-icon">${m.emoji}</div>
+          <p>${m.label}</p>
+          <span>${esc(doc.name)}</span>
+        </div>
+      </div>`;
+    }
+
+    return `<div class="doc-card" id="card-${doc.id}">
+      ${prev}
+      <div class="doc-info-row">
+        <div class="doc-emoji-badge ${m.bg}">${m.emoji}</div>
+        <div class="doc-text">
+          <div class="doc-name">${esc(doc.name)}</div>
+          <div class="doc-meta">
+            <span class="doc-category ${m.cc}">${m.label}</span>
+            <span class="doc-date">${fmtDate(doc.date)}</span>
+            ${doc.size?`<span class="doc-size">${fmtSize(doc.size)}</span>`:''}
+          </div>
+        </div>
+      </div>
+      <div class="doc-actions">
+        <button class="btn btn-whatsapp" onclick="shareWA('${doc.id}')">
+          <i class="fab fa-whatsapp" style="font-size:16px"></i> WhatsApp
+        </button>
+        <button class="btn btn-download" onclick="dlDoc('${doc.id}')">
+          <i class="fas fa-download"></i> Save
+        </button>
+        <button class="btn btn-delete" onclick="delDoc('${doc.id}')">
+          <i class="fas fa-trash"></i>
+        </button>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Render PDF thumbnails
+  filtered.forEach(doc=>{
+    if(doc.fileType==='application/pdf'&&doc.dataUrl){
+      const box=document.getElementById(`pdfbox-${doc.id}`);
+      if(box){
+        const c=document.createElement('canvas');
+        c.style.cssText='max-width:100%;max-height:200px;border-radius:12px;display:block;';
+        renderPdfThumb(doc.dataUrl,c,0.5).then(()=>{
+          if(document.getElementById(`pdfbox-${doc.id}`)){
+            box.innerHTML='';box.style.background='#f8f8f8';box.appendChild(c);
+          }
+        });
+      }
+    }
+  });
+}
+
+function openLightbox(id){
+  const doc=docs.find(d=>d.id===id);
+  if(!doc||!doc.dataUrl)return;
+  const lb=document.getElementById('lightbox');
+  const lbI=document.getElementById('lightboxImg');
+  const lbC=document.getElementById('lightboxCanvas');
+  document.getElementById('lightboxName').textContent=doc.name;
+  if(doc.fileType&&doc.fileType.startsWith('image/')){
+    lbI.src=doc.dataUrl;lbI.style.display='block';lbC.style.display='none';
+  } else if(doc.fileType==='application/pdf'){
+    lbI.style.display='none';lbC.style.display='block';
+    renderPdfThumb(doc.dataUrl,lbC,1.5);
+  }
+  lb.classList.add('open');
+}
+function closeLightbox(){
+  document.getElementById('lightbox').classList.remove('open');
+  document.getElementById('lightboxImg').src='';
+  const c=document.getElementById('lightboxCanvas');
+  c.getContext('2d').clearRect(0,0,c.width,c.height);
+}
+
+function saveDocument(){
+  const name=document.getElementById('docName').value.trim();
+  const cat=document.getElementById('docCategory').value;
+  if(!name){showToast('⚠️ Enter a document name');return}
+  if(!selectedFile){showToast('⚠️ Choose a file');return}
+  const btn=document.getElementById('submitBtn');
+  btn.disabled=true;btn.textContent='Saving...';
+  const r=new FileReader();
+  r.onload=function(e){
+    docs.unshift({id:Date.now().toString(),name,category:cat,
+      fileType:selectedFile.type,fileName:selectedFile.name,
+      size:selectedFile.size,dataUrl:e.target.result,
+      date:new Date().toISOString()});
+    saveDocs();render();closeModal();showToast('✅ Document saved!');
+    btn.disabled=false;btn.innerHTML='<i class="fas fa-save"></i> Save Document';
+  };
+  r.readAsDataURL(selectedFile);
+}
+
+function shareWA(id){
+  const doc=docs.find(d=>d.id===id);if(!doc)return;
+  if(navigator.share&&doc.dataUrl){
+    fetch(doc.dataUrl).then(r=>r.blob()).then(blob=>{
+      const file=new File([blob],doc.fileName||doc.name,{type:doc.fileType});
+      if(navigator.canShare&&navigator.canShare({files:[file]})){
+        navigator.share({title:doc.name,text:`📄 ${doc.name} — from Doc Vault`,files:[file]})
+          .catch(()=>waFallback(doc));
+      } else waFallback(doc);
+    }).catch(()=>waFallback(doc));
+  } else waFallback(doc);
+}
+function waFallback(doc){
+  if(doc.dataUrl){
+    const a=document.createElement('a');a.href=doc.dataUrl;
+    a.download=doc.fileName||doc.name;a.click();
+    setTimeout(()=>{
+      const m=encodeURIComponent(`📄 *${doc.name}*\nCategory: ${META[doc.category]?.label||doc.category}\n\n_Sent via Doc Vault_ ✅\n\n(File downloaded — please attach it here)`);
+      window.open(`https://wa.me/?text=${m}`,'_blank');
+    },800);
+    showToast('📥 File saved — attach it in WhatsApp!');
+  } else {
+    const m=encodeURIComponent(`📄 *${doc.name}*\nCategory: ${META[doc.category]?.label||doc.category}`);
+    window.open(`https://wa.me/?text=${m}`,'_blank');
+  }
+}
+
+function dlDoc(id){
+  const doc=docs.find(d=>d.id===id);if(!doc||!doc.dataUrl){showToast('⚠️ Not found');return}
+  const a=document.createElement('a');a.href=doc.dataUrl;a.download=doc.fileName||doc.name;a.click();
+  showToast('📥 Downloading...');
+}
+function delDoc(id){
+  if(!confirm('Delete this document?'))return;
+  docs=docs.filter(d=>d.id!==id);saveDocs();render();showToast('🗑️ Deleted');
+}
+
+function openModal(){document.getElementById('modalOverlay').classList.add('open')}
+function closeModal(){
+  document.getElementById('modalOverlay').classList.remove('open');
+  document.getElementById('docName').value='';
+  document.getElementById('fileInput').value='';
+  document.getElementById('uploadAreaText').textContent='Tap to choose photo or PDF';
+  document.getElementById('uploadArea').classList.remove('has-file');
+  const p=document.getElementById('modalImgPreview');p.src='';p.classList.remove('visible');
+  selectedFile=null;
+}
+
+document.getElementById('fileInput').addEventListener('change',function(){
+  const file=this.files[0];if(!file)return;
+  if(file.size>20*1024*1024){showToast('⚠️ File too large (max 20MB)');return}
+  selectedFile=file;
+  document.getElementById('uploadArea').classList.add('has-file');
+  document.getElementById('uploadAreaText').textContent=`✅ ${file.name}`;
+  if(!document.getElementById('docName').value)
+    document.getElementById('docName').value=file.name.replace(/\.[^.]+$/,'');
+  const prev=document.getElementById('modalImgPreview');
+  if(file.type.startsWith('image/')){
+    const r=new FileReader();
+    r.onload=e=>{prev.src=e.target.result;prev.classList.add('visible')};
+    r.readAsDataURL(file);
+  } else {prev.src='';prev.classList.remove('visible')}
+});
+
+const ua=document.getElementById('uploadArea');
+ua.addEventListener('dragover',e=>{e.preventDefault();ua.classList.add('drag')});
+ua.addEventListener('dragleave',()=>ua.classList.remove('drag'));
+ua.addEventListener('drop',e=>{
+  e.preventDefault();ua.classList.remove('drag');
+  const file=e.dataTransfer.files[0];
+  if(file){const dt=new DataTransfer();dt.items.add(file);
+    document.getElementById('fileInput').files=dt.files;
+    document.getElementById('fileInput').dispatchEvent(new Event('change'))}
+});
+
+document.getElementById('searchInput').addEventListener('input',function(){currentSearch=this.value;render()});
+document.querySelectorAll('.cat-btn').forEach(b=>b.addEventListener('click',function(){
+  document.querySelectorAll('.cat-btn').forEach(x=>x.classList.remove('active'));
+  this.classList.add('active');
+  currentFilter=this.dataset.cat;currentSearch='';
+  document.getElementById('searchInput').value='';render();
+}));
+document.getElementById('modalOverlay').addEventListener('click',function(e){if(e.target===this)closeModal()});
+document.getElementById('openModal').addEventListener('click',openModal);
+
+function showToast(msg,ms=2800){
+  const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),ms);
+}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function fmtDate(iso){return new Date(iso).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}
+function fmtSize(b){if(b<1024)return b+' B';if(b<1048576)return(b/1024).toFixed(0)+' KB';return(b/1048576).toFixed(1)+' MB'}
+
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();deferredInstallPrompt=e;
+  document.getElementById('installBanner').classList.add('visible');
+});
+document.getElementById('installBtn').addEventListener('click',()=>{
+  if(deferredInstallPrompt){deferredInstallPrompt.prompt();
+    deferredInstallPrompt.userChoice.then(()=>{
+      document.getElementById('installBanner').classList.remove('visible');
+      deferredInstallPrompt=null;
+    });
+  }
+});
+document.getElementById('dismissInstall').addEventListener('click',()=>
+  document.getElementById('installBanner').classList.remove('visible'));
+window.addEventListener('appinstalled',()=>showToast('🎉 App installed!'));
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+loadDocs();render();
+</script>
+</body>
+</html>
